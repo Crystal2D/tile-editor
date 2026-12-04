@@ -30,7 +30,7 @@ class PaletteInput extends GameBehavior
 
         if (!this.#gridSize.Equals(gridSize))
         {
-            this.#selectionRect.transform.scale = gridSize;
+            this.#selectionRect.transform.localScale = gridSize;
 
             this.#gridSize = gridSize;
         }

@@ -1,4 +1,4 @@
-class SpriteRenderer extends Renderer
+class SpriteRenderer extends TexturedRenderer
 {
     #remapColors = false;
     #meshChanged = true;
@@ -6,7 +6,6 @@ class SpriteRenderer extends Renderer
     #indexes = [];
     #trisCounts = [];
     
-    #texSize = Vector2.zero;
     #boundsSize = Vector2.zero;
     #bounds = new Bounds();
     #transMat = new Matrix3x3();
@@ -15,6 +14,7 @@ class SpriteRenderer extends Renderer
     #spriteOld = null;
     #colorOld = null;
     #size = null;
+    #sizeBase = null;
 
     get meshChanged ()
     {
@@ -33,8 +33,9 @@ class SpriteRenderer extends Renderer
     
     set sprite (value)
     {
-        this.#sprite = value;
-        
+        if (this.#sprite === value) return;
+
+        this.#sprite = value.Duplicate();
         this.Reload();
     }
 
@@ -63,12 +64,13 @@ class SpriteRenderer extends Renderer
 
     get size ()
     {
-        return this.#size;
+        return this.#size ?? Vector2.Divide(Vector2.one, this.#sizeBase);
     }
 
     set size (value)
     {
-        if (this.#size.Equals(value)) return;
+        if (this.#size instanceof Vector2 && this.#size.Equals(value)) return;
+        if (this.#size === value) return;
 
         this.#size = value;
 
@@ -81,7 +83,7 @@ class SpriteRenderer extends Renderer
     {
         super(material);
         
-        this.#sprite = sprite;
+        this.#sprite = sprite.Duplicate();
         this.Reload();
     }
 
@@ -109,27 +111,25 @@ class SpriteRenderer extends Renderer
         this.material.SetBuffer(this.colorBufferID, colorArray);
     }
     
-    Reload ()
+    _OnLoad ()
     {
-        if (this.updatedMaterial) this.#remapColors = true;
+        super._OnLoad();
 
-        super.Reload();
+        if (this.updatedMaterial) this.#remapColors = true;
 
         this.#spriteOld = this.#sprite;
 
         const ppu = this.sprite.pixelPerUnit;
-        const sizeBase = new Vector2(
+        this.#sizeBase = new Vector2(
             ppu / this.sprite.rect.width,
             ppu / this.sprite.rect.height,
         );
-
-        if (this.#size == null) this.#size = Vector2.Divide(Vector2.one, sizeBase);
 
         this.#indexes = [];
         this.#trisCounts = [];
         
         const verts = this.sprite.vertices;
-        const renderSize = Vector2.Scale(this.#size, sizeBase);
+        const renderSize = Vector2.Scale(this.size, this.#sizeBase);
 
         if (!renderSize.Equals(Vector2.one))
         {
@@ -157,7 +157,6 @@ class SpriteRenderer extends Renderer
         const rescaleW = texX / ppu;
         const rescaleH = texY / ppu;
 
-        this.#texSize = new Vector2(rescaleW, rescaleH);
         this.#boundsSize = new Vector2(
             rescaleW * (verts[3].x - vertexPos.x),
             rescaleH * (verts[3].y - vertexPos.y)
@@ -563,8 +562,8 @@ class SpriteRenderer extends Renderer
 
         const posMat = Matrix3x3.Multiply(refMat, Matrix3x3.Translate(
             new Vector2(
-                (0.5 - this.sprite.pivot.x) * this.#texSize.x,
-                (0.5 - this.sprite.pivot.y) * this.#texSize.y
+                (0.5 - this.sprite.pivot.x) * this.#boundsSize.x,
+                (0.5 - this.sprite.pivot.y) * this.#boundsSize.y
             ),
         ));
 
@@ -589,7 +588,6 @@ class SpriteRenderer extends Renderer
         const gl = this.material.gl;
         
         const renderMatrix = this.renderMatrix;
-        
         this.material.SetMatrix(this.uMatrixID,
             renderMatrix.matrix[0][0],
             renderMatrix.matrix[0][1],
@@ -612,7 +610,7 @@ class SpriteRenderer extends Renderer
         gl.bindTexture(gl.TEXTURE_2D, this.sprite.texture.GetNativeTexture());
         
         if (this.#drawMode === 0) gl.drawArrays(gl.TRIANGLE_STRIP, 0, this.#trisCounts[0]);
-        else Application.gl_multidraw.multiDrawArraysWEBGL(
+        else if (Application.supportsMultidraw) Application.gl_multidraw.multiDrawArraysWEBGL(
             gl.TRIANGLE_STRIP,
             this.#indexes,
             0,
@@ -620,13 +618,18 @@ class SpriteRenderer extends Renderer
             0,
             this.#indexes.length
         );
+        else for (let i = 0; i < this.#indexes.length; i++)
+        {
+            gl.drawArrays(gl.TRIANGLE_STRIP, this.#indexes[i], this.#trisCounts[i]);
+        }
         
+        gl.bindTexture(gl.TEXTURE_2D, null);
         gl.useProgram(null);
     }
 
     Duplicate ()
     {
-        const output = new SpriteRenderer(this.sprite.Duplicate(), this.material.Duplicate());
+        const output = new SpriteRenderer(this.sprite, this.material);
 
         output.color = this.color.Duplicate();
         output.sortingLayer = this.sortingLayer;

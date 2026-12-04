@@ -221,7 +221,7 @@ function AddTile (mapID, data)
         () => {
             RemoveTileBase(tilemap, data);
 
-            SceneView.Refract(`SceneBank.FindByID(${mapID}).GetComponent("Tilemap").RemoveTileByPosition(new Vector2(${data.position.x}, ${data.position.y}))`);
+            SceneView.Refract(`SceneBank.FindByID(${mapID}).GetComponent("Tilemap").RemoveTile(new Vector2(${data.position.x}, ${data.position.y}))`);
         }
     );
 }
@@ -238,7 +238,7 @@ function RemoveTile (mapID, pos)
         () => {
             RemoveTileBase(tilemap, tile);
 
-            SceneView.Refract(`SceneBank.FindByID(${mapID}).GetComponent("Tilemap").RemoveTileByPosition(new Vector2(${tile.position.x}, ${tile.position.y}))`);
+            SceneView.Refract(`SceneBank.FindByID(${mapID}).GetComponent("Tilemap").RemoveTile(new Vector2(${tile.position.x}, ${tile.position.y}))`);
         },
         () => {
             AddTileBase(tilemap, tile);
@@ -488,6 +488,8 @@ async function SaveSceneAs (src)
     activeScene.resources = activeScene.resources.filter(item => includedTextures.includes(item) || !paletteResources.includes(item));
 
     for (let i = 0; i < includedTextures.length; i++) if (!activeScene.resources.includes(includedTextures[i])) activeScene.resources.push(includedTextures[i]);
+
+    // console.log(activeScene);
 
     await FS.writeFile(`${ProjectManager.ProjectDir()}\\data\\scenes\\${src}`, JSON.stringify(activeScene, null, 4));
 

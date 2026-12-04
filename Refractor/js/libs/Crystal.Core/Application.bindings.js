@@ -2,7 +2,6 @@ Application.Bind(async () => {
     Crispixels.effect = true;
 
     await SceneManager.Load(window.targetScene);
-
     SceneManager.SetActiveScene(window.targetScene);
 }, () => {
     Input.Terminate();

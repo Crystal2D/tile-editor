@@ -15,14 +15,6 @@ class Tile
 
     Duplicate ()
     {
-        const tile = new Tile(
-            this.palette,
-            this.spriteID,
-            this.position,
-        );
-
-        tile.sprite = this.sprite.Duplicate();
-
-        return tile;
+        return new Tile(this.palette, this.spriteID, this.position);
     }
 }

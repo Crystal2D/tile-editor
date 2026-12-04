@@ -1,17 +1,19 @@
-class GridRenderer extends Renderer
+class GridRenderer extends RendererBase
 {
     #loaded = false;
+    #uColorID = 0;
+    #uOffsetID = 0;
+    #uSizeID = 0;
+    #uThicknessID = 0;
+    #geometryBufferID = 0;
+    #aVertexPosID = 0;
     #boundsPos = Vector2.zero;
     #bounds = new Bounds();
 
     #material = null;
     #grid = null;
     #camera = null;
-
-    uColorID = 0;
-    uOffsetID = 0;
-    uSizeID = 0;
-    uThicknessID = 0;
+    
     thickness = 1;
     color = new Color(1, 1, 1, 0);
 
@@ -44,10 +46,7 @@ class GridRenderer extends Renderer
     {
         super();
 
-        this.#material = new Material(
-            Shader.Find("Refractor/Grid", "VERTEX"),
-            Shader.Find("Refractor/Grid", "FRAGMENT")
-        );
+        this.#material = new Material(Shader.Find("Refractor/Grid"));
 
         let layerID = SortingLayer.layers.find(item => item.name === "Refractor Priority")?.id;
 
@@ -67,15 +66,15 @@ class GridRenderer extends Renderer
     {
         if (this.#loaded) return;
         
-        this.uColorID = this.material.GetPropertyNameID("uColor");
-        this.uOffsetID = this.material.GetPropertyNameID("uOffset");
-        this.uSizeID = this.material.GetPropertyNameID("uSize");
-        this.uThicknessID = this.material.GetPropertyNameID("uThickness");
+        this.#uColorID = this.material.GetPropertyNameID("uColor");
+        this.#uOffsetID = this.material.GetPropertyNameID("uOffset");
+        this.#uSizeID = this.material.GetPropertyNameID("uSize");
+        this.#uThicknessID = this.material.GetPropertyNameID("uThickness");
 
-        this.geometryBufferID = this.material.AddBuffer("geometry", null, 2);
-        this.aVertexPosID = this.material.GetAttributeNameID("aVertexPos");
+        this.#geometryBufferID = this.material.AddBuffer("geometry", null, 2);
+        this.#aVertexPosID = this.material.GetAttributeNameID("aVertexPos");
 
-        this.material.SetBuffer(this.geometryBufferID, [
+        this.material.SetBuffer(this.#geometryBufferID, [
             -1, -1,
             -1, 1,
             1, -1,
@@ -91,7 +90,6 @@ class GridRenderer extends Renderer
     RecalcBounds ()
     {
         this.#bounds = new Bounds(this.#boundsPos, Vector2.zero);
-
         super.RecalcBounds();
     }
 
@@ -103,17 +101,13 @@ class GridRenderer extends Renderer
         if (!this.#boundsPos.Equals(this.#camera.transform.position))
         {
             this.#boundsPos = this.#camera.transform.position;
-
             this.RecalcBounds();
         }
     }
 
     Render ()
-    {
-        if (!this.isLoaded || !this.gameObject.activeSelf) return;
-        
+    {   
         const gl = this.material.gl;
-        
         const renderMatrix = this.renderMatrix;
 
         const scale = new Vector2(
@@ -125,10 +119,10 @@ class GridRenderer extends Renderer
                 Vector2.Add(this.#grid.cellSize, this.#grid.cellGap),
                 Vector2.Scale(scale, 0.5)
             ),
-            new Vector2(Interface.width, Interface.height)
+            new Vector2(Interface.canvasWidth, Interface.canvasHeight)
         );
 
-        this.material.SetVector(this.uColorID,
+        this.material.SetVector(this.#uColorID,
             this.color.r,
             this.color.g,
             this.color.b,
@@ -137,22 +131,20 @@ class GridRenderer extends Renderer
 
         const gridOffset = this.#grid.CellToWorld(Vector2.Scale(
             scale,
-            Vector2.Divide(new Vector2(0.5, 0.5), this.transform.scale)
+            Vector2.Divide(new Vector2(0.5, 0.5), this.transform.lossyScale)
         ));
 
-        this.material.SetVector(this.uOffsetID,
-            (renderMatrix.GetValue(2, 0) + this.transform.position.x + 1 - gridOffset.x) * Interface.width * 0.5,
-            (renderMatrix.GetValue(2, 1) + this.transform.position.y + 1 - gridOffset.y) * Interface.height * 0.5
+        this.material.SetVector(this.#uOffsetID,
+            (renderMatrix.GetValue(2, 0) + this.transform.position.x + 1 - gridOffset.x) * Interface.canvasWidth * 0.5,
+            (renderMatrix.GetValue(2, 1) + this.transform.position.y + 1 - gridOffset.y) * Interface.canvasHeight * 0.5
         );
-        this.material.SetVector(this.uSizeID, gridSize.x, gridSize.y);
-        this.material.SetFloat(this.uThicknessID, this.thickness);
+        this.material.SetVector(this.#uSizeID, gridSize.x, gridSize.y);
+        this.material.SetFloat(this.#uThicknessID, this.thickness);
 
-        this.material.SetAttribute(this.aVertexPosID, this.geometryBufferID);
+        this.material.SetAttribute(this.#aVertexPosID, this.#geometryBufferID);
         
         gl.useProgram(this.material.program);
-        
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 5);
-        
         gl.useProgram(null);
     }
 }

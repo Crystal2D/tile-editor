@@ -6,10 +6,18 @@ class GameBehavior extends Behavior
     
     Start () { }
     
+    EarlyUpdate () { }
+
+    FixedUpdate () { }
+    
     Update () { }
     
     LateUpdate () { }
     
+    OnApplicationPause (status) { }
+
+    OnApplicationFocus (status) { }
+
     OnApplicationQuit () { }
     
     OnDisable () { }

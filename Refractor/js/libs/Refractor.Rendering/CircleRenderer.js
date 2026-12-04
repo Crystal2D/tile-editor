@@ -1,18 +1,20 @@
-class CircleRenderer extends Renderer
+class CircleRenderer extends RendererBase
 {
     #loaded = false;
     #meshChanged = true;
+    #uColorID = 0;
+    #uFillColorID = 0;
+    #uPositionID = 0;
+    #uRadiusID = 0;
+    #uThicknessID = 0;
+    #geometryBufferID = 0;
+    #aVertexPosID = 0;
     #radius = 8;
     #thickness = 2;
     #bounds = new Bounds();
 
     #material = null;
 
-    uColorID = 0;
-    uFillColorID = 0;
-    uPositionID = 0;
-    uRadiusID = 0;
-    uThicknessID = 0;
     color = new Color(0, 0, 0, 0);
     fillColor = new Color(0, 0, 0, 0);
 
@@ -69,10 +71,7 @@ class CircleRenderer extends Renderer
     {
         super();
 
-        this.#material = new Material(
-            Shader.Find("Refractor/Circle", "VERTEX"),
-            Shader.Find("Refractor/Circle", "FRAGMENT")
-        );
+        this.#material = new Material(Shader.Find("Refractor/Circle", "VERTEX"));
 
         let layerID = SortingLayer.layers.find(item => item.name === "Refractor Priority")?.id;
 
@@ -93,16 +92,16 @@ class CircleRenderer extends Renderer
     {
         if (this.#loaded) return;
         
-        this.uColorID = this.material.GetPropertyNameID("uColor");
-        this.uFillColorID = this.material.GetPropertyNameID("uFillColor");
-        this.uPositionID = this.material.GetPropertyNameID("uPosition");
-        this.uRadiusID = this.material.GetPropertyNameID("uRadius");
-        this.uThicknessID = this.material.GetPropertyNameID("uThickness");
+        this.#uColorID = this.material.GetPropertyNameID("uColor");
+        this.#uFillColorID = this.material.GetPropertyNameID("uFillColor");
+        this.#uPositionID = this.material.GetPropertyNameID("uPosition");
+        this.#uRadiusID = this.material.GetPropertyNameID("uRadius");
+        this.#uThicknessID = this.material.GetPropertyNameID("uThickness");
 
-        this.geometryBufferID = this.material.AddBuffer("geometry", null, 2);
-        this.aVertexPosID = this.material.GetAttributeNameID("aVertexPos");
+        this.#geometryBufferID = this.material.AddBuffer("geometry", null, 2);
+        this.#aVertexPosID = this.material.GetAttributeNameID("aVertexPos");
 
-        this.material.SetBuffer(this.geometryBufferID, [
+        this.material.SetBuffer(this.#geometryBufferID, [
             -1, -1,
             -1, 1,
             1, -1,
@@ -131,23 +130,20 @@ class CircleRenderer extends Renderer
     ForceMeshUpdate ()
     {
         this.RecalcBounds();
-
         this.#meshChanged = false;
     }
 
     Render ()
-    {
-        if (!this.isLoaded || !this.gameObject.activeSelf) return;
-        
+    {   
         const gl = this.material.gl;
         
-        this.material.SetVector(this.uColorID,
+        this.material.SetVector(this.#uColorID,
             this.color.r,
             this.color.g,
             this.color.b,
             this.color.a
         );
-        this.material.SetVector(this.uFillColorID,
+        this.material.SetVector(this.#uFillColorID,
             this.fillColor.r,
             this.fillColor.g,
             this.fillColor.b,
@@ -160,21 +156,19 @@ class CircleRenderer extends Renderer
         const renderMatrix = this.renderMatrix;
 
         const position = new Vector2(
-            (renderMatrix.GetValue(2, 0) + 1) * Interface.width * 0.5,
-            (renderMatrix.GetValue(2, 1) + 1) * Interface.height * 0.5
+            (renderMatrix.GetValue(2, 0) + 1) * Interface.canvasWidth * 0.5,
+            (renderMatrix.GetValue(2, 1) + 1) * Interface.canvasHeight * 0.5
         );
 
-        this.material.SetVector(this.uPositionID, position.x, position.y);
+        this.material.SetVector(this.#uPositionID, position.x, position.y);
 
-        this.material.SetFloat(this.uRadiusID, this.radius);
-        this.material.SetFloat(this.uThicknessID, this.thickness);
+        this.material.SetFloat(this.#uRadiusID, this.radius);
+        this.material.SetFloat(this.#uThicknessID, this.thickness);
 
-        this.material.SetAttribute(this.aVertexPosID, this.geometryBufferID);
+        this.material.SetAttribute(this.#aVertexPosID, this.#geometryBufferID);
         
         gl.useProgram(this.material.program);
-        
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 5);
-        
         gl.useProgram(null);
     }
 }

@@ -1,4 +1,4 @@
-class Tilemap extends Renderer
+class Tilemap extends TexturedRenderer
 {
     #loaded = false;
     #meshChanged = true;
@@ -48,6 +48,23 @@ class Tilemap extends Renderer
         return Array.from(this.#rendersets).map(item => item[1].material);
     }
 
+    set tint (value)
+    {
+        super.tint = value;
+
+        this.#rendersets.forEach(item => item.SetTint([
+            value.r,
+            value.g,
+            value.b,
+            value.a
+        ]));
+    }
+
+    get tint ()
+    {
+        return super.tint;
+    }
+
     #RenderSet = class
     {
         colorsUpdated = false;
@@ -65,6 +82,7 @@ class Tilemap extends Renderer
         textureArray = [];
         color = [];
         colorArray = [];
+        tint = [];
         indexes = [];
         trisCounts = [];
         scaler = Vector2.zero;
@@ -154,6 +172,13 @@ class Tilemap extends Renderer
             this.colorsUpdated = true;
         }
 
+        SetTint (color)
+        {
+            this.tint = color;
+
+            if (this.material != null) this.material.SetVector("uTint", ...color);
+        }
+
         UpdateMesh ()
         {
             const ppu = this.texture.pixelPerUnit;
@@ -187,6 +212,7 @@ class Tilemap extends Renderer
             this.arraysUpdated = true;
 
             this.SetColors(this.color);
+            this.SetTint(this.tint);
         }
 
         Add (tile)
@@ -306,7 +332,7 @@ class Tilemap extends Renderer
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, renderset.texture.GetNativeTexture());
         
-        Application.gl_multidraw.multiDrawArraysWEBGL(
+        if (Application.supportsMultidraw) Application.gl_multidraw.multiDrawArraysWEBGL(
             gl.TRIANGLE_STRIP,
             renderset.indexes,
             0,
@@ -314,21 +340,24 @@ class Tilemap extends Renderer
             0,
             renderset.tiles.length
         );
+        else for (let i = 0; i < renderset.indexes.length; i++)
+        {
+            gl.drawArrays(gl.TRIANGLE_STRIP, renderset.indexes[i], renderset.trisCounts[i]);
+        }
 
+        gl.bindTexture(gl.TEXTURE_2D, null);
         gl.useProgram(null);
 
         gl.flush();
     }
 
-    Reload ()
+    _OnLoad ()
     {
-        const updatedMaterial = this.updatedMaterial;
-
-        super.Reload();
+        super._OnLoad();
 
         this.#rendersets.forEach(item => item.SetMaterial(this.material));
 
-        if (updatedMaterial)
+        if (this.updatedMaterial)
         {
             if (this.#sprite != null)
             {
@@ -337,12 +366,13 @@ class Tilemap extends Renderer
             }
             
             this.#RemapColors();
+            this.tint = this.tint;
         }
     }
 
     ForceMeshUpdate ()
     {
-        if (!this.#loaded) this.grid = this.GetComponentInParent("Grid");
+        if (!this.#loaded) this.grid = this.GetComponentInParent(Grid);
 
         this.#gridSize = Vector2.Add(this.grid.cellSize, this.grid.cellGap);
 
@@ -421,9 +451,8 @@ class Tilemap extends Renderer
         
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.#sprite.texture.GetNativeTexture());
-        
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 5);
-        
+        gl.bindTexture(gl.TEXTURE_2D, null);
         gl.useProgram(null);
     }
 
@@ -478,6 +507,12 @@ class Tilemap extends Renderer
                 this.color.b,
                 this.color.a
             ];
+            renderSet.tint = [
+                this.tint.r,
+                this.tint.g,
+                this.tint.b,
+                this.tint.a
+            ];
             renderSet.parent = this;
 
             this.#rendersets.set(tile.sprite.texture, renderSet);
@@ -506,11 +541,14 @@ class Tilemap extends Renderer
 
         this.#tiles.delete(`${position.x}_${position.y}`);
 
+        let checkedOne = false;
+
         this.#tiles.forEach(item => {
             const pos = item.position;
 
-            if (i === 0)
+            if (!checkedOne)
             {
+                checkedOne = true;
                 this.#min = pos.Duplicate();
                 this.#max = pos.Duplicate();
 
@@ -541,6 +579,19 @@ class Tilemap extends Renderer
         }
 
         if (renderset.tiles.length === 0) this.#rendersets.delete(tile.sprite.texture);
+    }
+
+    RemoveAllTiles ()
+    {
+        this.#tiles.clear();
+        this.#rendersets.clear();
+
+        this.#min = null;
+        this.#max = null;
+
+        this.#bounds = new Bounds(new Vector2(NaN, NaN));
+        
+        this.RecalcBounds();
     }
 
     async #Merge ()
@@ -631,7 +682,12 @@ class Tilemap extends Renderer
 
     Unmerge ()
     {
-        if (!this.mergedRendering) return;
+        if (!this.mergedRendering)
+        {   
+            if (this.#merging) this.#merging = false;
+
+            return;
+        }
 
         this.#sprite.texture.Unload();
         this.#sprite = null;
@@ -641,7 +697,7 @@ class Tilemap extends Renderer
 
     Duplicate ()
     {
-        const output = new Tilemap(this.material.Duplicate());
+        const output = new Tilemap(this.material);
 
         this.#tiles.forEach(item => output.AddTile(item.Duplicate()));
         

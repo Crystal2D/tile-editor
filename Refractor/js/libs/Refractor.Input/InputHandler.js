@@ -123,8 +123,8 @@ class InputHandler extends GameBehavior
         const camSize = this.#cam.bounds.size;
 
         this.#cam.transform.position = Vector2.Add(this.#cam.transform.position, new Vector2(
-            deltaX * (camSize.x / Interface.width),
-            deltaY * (camSize.y / Interface.height)
+            deltaX * (camSize.x / Interface.canvasWidth),
+            deltaY * (camSize.y / Interface.canvasHeight)
         ));
 
         if (this.bounds != null) this.#cam.transform.position = Vector2.Clamp(

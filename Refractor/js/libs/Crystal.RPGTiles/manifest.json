@@ -2,7 +2,7 @@
     "name" : "Crystal.RPGTiles",
     "id": "com.crystal.rpgtiles",
     "description" : "Adds fast tiles and tilemap rendering",
-    "version": "2025.3.2fr",
+    "version": "2025.5fr",
     "scripts" : [
         "TilePalette",
         "Tile",
@@ -43,6 +43,12 @@
                 {
                     "name" : "sortingOrder",
                     "type" : "number"
+                }
+            ],
+            "keys": [
+                {
+                    "name": "material",
+                    "type": "Material"
                 }
             ]
         }

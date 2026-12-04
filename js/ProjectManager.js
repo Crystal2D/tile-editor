@@ -134,8 +134,16 @@ async function Init (dir)
         if (editorData.inspector.gridShown == null) editorData.inspector.gridShown = true;
         if (editorData.inspector.tilemapShown == null) editorData.inspector.tilemapShown = true;
 
-        const resourcesRequest = await fetch(GetResourcesPath());
-        resources = await resourcesRequest.json();
+        try
+        {
+            const resourcesRequest = await fetch(GetResourcesPath());
+            resources = await resourcesRequest.json();
+        }
+        catch
+        {
+            LoadingScreen.SetText(`Texture resource file not found. CHANGE YOUR PREFERENCES`);
+            Preferences.Open();
+        }
 
         counter++;
     })();
@@ -329,8 +337,8 @@ function CompareVersion (a, b)
 
 
 module.exports = {
-    editiorVersion: "2025.3.1f",
-    editorDisplayVersion: "2025.3.1f (The Bare Minimum Edition)",
+    editiorVersion: "2025.3.2f",
+    editorDisplayVersion: "2025.3.2f (The Bare Minimum Edition)",
     ProjectDir,
     ProjectName,
     GetEditorData,

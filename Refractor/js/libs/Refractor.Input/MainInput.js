@@ -86,7 +86,7 @@ class MainInput extends GameBehavior
             palette = TilePalette.Find(this.#tile.palette);
         }
 
-        const sprite = palette.sprites.find(item => item.id === this.#tile.spriteID).sprite;
+        const sprite = palette.sprites.get(this.#tile.spriteID);
 
         if (this.#preview == null) await this.#InjectPreview(sprite);
         else this.#previewRenderer.sprite = sprite;
@@ -142,6 +142,12 @@ class MainInput extends GameBehavior
 
     Update ()
     {
+        // const touch = Input.GetTouch(0);
+
+        // if (touch != null) console.log(touch);
+
+        // console.log(Input.touchCount);
+
         if (this.#copyTime > 0)
         {
             this.#copyTime -= Time.deltaTime;
@@ -233,7 +239,7 @@ class MainInput extends GameBehavior
                     rect.center,
                     Vector2.Add(rect.size, Vector2.Scale(
                         Vector2.Add(grid.cellSize, grid.cellGap),
-                        grid.transform.scale
+                        grid.transform.lossyScale
                     ))
                 );
             }
@@ -351,9 +357,9 @@ class MainInput extends GameBehavior
             this.#selectionOutlineRect.SetActive(false);
         }
 
-        const gridSize = Vector2.Scale(Vector2.Add(grid.cellSize, grid.cellGap), grid.transform.scale);
+        const gridSize = Vector2.Scale(Vector2.Add(grid.cellSize, grid.cellGap), grid.transform.lossyScale);
 
-        if (!this.#selectionRect.transform.scale.Equals(gridSize)) this.#selectionRect.transform.scale = gridSize;
+        if (!this.#selectionRect.transform.localScale.Equals(gridSize)) this.#selectionRect.transform.localScale = gridSize;
 
         this.#selectionRect.transform.position = this.#inputHandler.mousePosSnapped;
 
@@ -362,9 +368,9 @@ class MainInput extends GameBehavior
         if (Input.mousePresent && !this.#preview.activeSelf) this.#preview.SetActive(true);
         else if (!Input.mousePresent) this.#preview.SetActive(false);
 
-        const gridScale = new Vector2(grid.transform.scale.x, grid.transform.scale.y);
+        const gridScale = new Vector2(grid.transform.lossyScale.x, grid.transform.lossyScale.y);
 
-        if (!this.#preview.transform.scale.Equals(gridScale)) this.#preview.transform.scale = gridScale;
+        if (!this.#preview.transform.localScale.Equals(gridScale)) this.#preview.transform.localScale = gridScale;
 
         this.#preview.transform.position = this.#inputHandler.mousePosSnapped;
 
@@ -373,7 +379,7 @@ class MainInput extends GameBehavior
         if (hoveredTile != null && Input.mousePresent && (hoveredTile.palette !== this.#tile.palette || hoveredTile.spriteID !== this.#tile.spriteID))
         {
             this.#existingTiles.push(hoveredTile);
-            tilemap.RemoveTileByPosition(gridPos);
+            tilemap.RemoveTile(gridPos);
 
             this.#sceneListener.SortOrdering();
         }
@@ -432,9 +438,9 @@ class MainInput extends GameBehavior
             this.#selectionOutlineRect.SetActive(false);
         }
 
-        const gridSize = Vector2.Scale(Vector2.Add(grid.cellSize, grid.cellGap), grid.transform.scale);
+        const gridSize = Vector2.Scale(Vector2.Add(grid.cellSize, grid.cellGap), grid.transform.lossyScale);
 
-        if (!this.#selectionRect.transform.scale.Equals(gridSize)) this.#selectionRect.transform.scale = gridSize;
+        if (!this.#selectionRect.transform.localScale.Equals(gridSize)) this.#selectionRect.transform.localScale = gridSize;
 
         this.#selectionRect.transform.position = this.#inputHandler.mousePosSnapped;
 
@@ -444,7 +450,7 @@ class MainInput extends GameBehavior
 
         this.#StartRecording();
 
-        tilemap.RemoveTileByPosition(gridPos);
+        tilemap.RemoveTile(gridPos);
 
         this.#sceneListener.SortOrdering();
 
@@ -472,9 +478,9 @@ class MainInput extends GameBehavior
             this.#selectionOutlineRect.SetActive(false);
         }
 
-        const gridSize = Vector2.Scale(Vector2.Add(grid.cellSize, grid.cellGap), grid.transform.scale);
+        const gridSize = Vector2.Scale(Vector2.Add(grid.cellSize, grid.cellGap), grid.transform.lossyScale);
 
-        if (!this.#selectionRect.transform.scale.Equals(gridSize)) this.#selectionRect.transform.scale = gridSize;
+        if (!this.#selectionRect.transform.localScale.Equals(gridSize)) this.#selectionRect.transform.localScale = gridSize;
 
         this.#selectionRect.transform.position = this.#inputHandler.mousePosSnapped;
 
@@ -518,9 +524,9 @@ class MainInput extends GameBehavior
                 this.#selectionOutlineRect.SetActive(false);
             }
 
-            const gridSize = Vector2.Scale(Vector2.Add(grid.cellSize, grid.cellGap), grid.transform.scale);
+            const gridSize = Vector2.Scale(Vector2.Add(grid.cellSize, grid.cellGap), grid.transform.lossyScale);
 
-            if (!this.#selectionRect.transform.scale.Equals(gridSize)) this.#selectionRect.transform.scale = gridSize;
+            if (!this.#selectionRect.transform.localScale.Equals(gridSize)) this.#selectionRect.transform.localScale = gridSize;
             
             this.#selectionRect.transform.position = this.#inputHandler.mousePosSnapped;
         }
@@ -562,7 +568,7 @@ class MainInput extends GameBehavior
             }
 
             this.#selectionRect.transform.position = rect.center;
-            this.#selectionRect.transform.scale = Vector2.Add(rect.size, Vector2.Scale(Vector2.Add(grid.cellSize, grid.cellGap), grid.transform.scale));
+            this.#selectionRect.transform.localScale = Vector2.Add(rect.size, Vector2.Scale(Vector2.Add(grid.cellSize, grid.cellGap), grid.transform.localScale));
 
             const disSize = Vector2.Add(
                 Vector2.Subtract(
@@ -642,7 +648,7 @@ class MainInput extends GameBehavior
 
         if (bounds.center.Equals(new Vector2(NaN, NaN))) return;
 
-        const gridSize = Vector2.Scale(Vector2.Add(SceneModifier.focusedGrid.cellSize, SceneModifier.focusedGrid.cellGap), SceneModifier.focusedGrid.transform.scale);
+        const gridSize = Vector2.Scale(Vector2.Add(SceneModifier.focusedGrid.cellSize, SceneModifier.focusedGrid.cellGap), SceneModifier.focusedGrid.transform.lossyScale);
         const gridSizeOffset = Vector2.Scale(gridSize, 0.5);  
 
         if (this.#selectStart == null) window.parent.RefractBack("Footer.FindItem(\"rect\").visible = true");
@@ -657,7 +663,7 @@ class MainInput extends GameBehavior
         rect.max = new Vector2(this.#selectEnd.x, this.#selectEnd.y);
 
         this.#selectionRect.transform.position = rect.center;
-        this.#selectionRect.transform.scale = Vector2.Add(rect.size, gridSize);
+        this.#selectionRect.transform.localScale = Vector2.Add(rect.size, gridSize);
 
         const disSize = Vector2.Add(
             Vector2.Subtract(
@@ -744,7 +750,7 @@ class MainInput extends GameBehavior
 
         for (let i = 0; i < this.#selection.length; i++)
         {
-            SceneModifier.focusedTilemap.RemoveTileByPosition(this.#selection[i].position);
+            SceneModifier.focusedTilemap.RemoveTile(this.#selection[i].position);
 
             window.parent.RefractBack(`
                 SceneManager.RemoveTile(
@@ -811,7 +817,7 @@ class MainInput extends GameBehavior
 
                 if (existingTile != null)
                 {
-                    SceneModifier.focusedTilemap.RemoveTileByPosition(pos);
+                    SceneModifier.focusedTilemap.RemoveTile(pos);
 
                     window.parent.RefractBack(`
                         SceneManager.RemoveTile(
@@ -860,7 +866,7 @@ class MainInput extends GameBehavior
 
         for (let i = 0; i < this.#selection.length; i++)
         {
-            SceneModifier.focusedTilemap.RemoveTileByPosition(this.#selection[i].position);
+            SceneModifier.focusedTilemap.RemoveTile(this.#selection[i].position);
 
             this.#sceneListener.SortOrdering();
 
@@ -891,7 +897,7 @@ class MainInput extends GameBehavior
             {
                 this.#existingTiles.push(existingTile);
 
-                SceneModifier.focusedTilemap.RemoveTileByPosition(existingTile.position);
+                SceneModifier.focusedTilemap.RemoveTile(existingTile.position);
 
                 this.#sceneListener.SortOrdering();
 
@@ -984,7 +990,7 @@ class MainInput extends GameBehavior
         }
 
         this.#selectionRect.transform.position = rect.center;
-        this.#selectionRect.transform.scale = Vector2.Add(rect.size, Vector2.Scale(Vector2.Add(SceneModifier.focusedGrid.cellSize, SceneModifier.focusedGrid.cellGap), SceneModifier.focusedGrid.transform.scale));
+        this.#selectionRect.transform.localScale = Vector2.Add(rect.size, Vector2.Scale(Vector2.Add(SceneModifier.focusedGrid.cellSize, SceneModifier.focusedGrid.cellGap), SceneModifier.focusedGrid.transform.lossyScale));
 
         const disSize = Vector2.Add(
             Vector2.Subtract(
@@ -1035,7 +1041,7 @@ class MainInput extends GameBehavior
             {
                 this.#existingTiles.push(existingTile);
 
-                SceneModifier.focusedTilemap.RemoveTileByPosition(existingTile.position);
+                SceneModifier.focusedTilemap.RemoveTile(existingTile.position);
 
                 this.#sceneListener.SortOrdering();
 
@@ -1094,13 +1100,13 @@ class MainInput extends GameBehavior
         }
 
         this.#selectionRect.transform.position = rect.center;
-        this.#selectionRect.transform.scale = Vector2.Add(rect.size, Vector2.Scale(Vector2.Add(SceneModifier.focusedGrid.cellSize, SceneModifier.focusedGrid.cellGap), SceneModifier.focusedGrid.transform.scale));
+        this.#selectionRect.transform.localScale = Vector2.Add(rect.size, Vector2.Scale(Vector2.Add(SceneModifier.focusedGrid.cellSize, SceneModifier.focusedGrid.cellGap), SceneModifier.focusedGrid.transform.lossyScale));
 
         if (!this.#cam.bounds.Intersects(this.#selectionRenderer.bounds))
         {
             const camSize = Vector2.Add(rect.size, Vector2.Scale(
                 Vector2.Add(SceneModifier.focusedGrid.cellSize, SceneModifier.focusedGrid.cellGap),
-                SceneModifier.focusedGrid.transform.scale
+                SceneModifier.focusedGrid.transform.lossyScale
             ));
 
             this.#camFocus = {

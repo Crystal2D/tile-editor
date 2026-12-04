@@ -6,17 +6,11 @@ class Material
     
     #gl = null;
     #program = null;
-    #vertex = null;
-    #fragment = null;
+    #shader = null;
     
-    get vertexShader ()
+    get shader ()
     {
-        return this.#vertex;
-    }
-    
-    get fragmentShader ()
-    {
-        return this.#fragment;
+        return this.#shader;
     }
     
     get gl ()
@@ -48,12 +42,11 @@ class Material
         }
     }
     
-    constructor (vertexShader, fragmentShader)
+    constructor (shader)
     {
         this.#gl = Application.gl;
         
-        this.#vertex = vertexShader ?? Shader.Find("Default/Standard", "VERTEX");
-        this.#fragment = fragmentShader ?? Shader.Find("Default/Standard", "FRAGMENT");
+        this.#shader = shader ?? Shader.Find("Default/Unlit");
         
         const gl = this.#gl;
         
@@ -61,15 +54,15 @@ class Material
         
         const program = this.#program;
         
-        gl.attachShader(program, this.#vertex.shader);
-        gl.attachShader(program, this.#fragment.shader);
+        gl.attachShader(program, this.#shader.vertex);
+        gl.attachShader(program, this.#shader.fragment);
         
         gl.linkProgram(program);
         
         if (!gl.getProgramParameter(program, gl.LINK_STATUS))
         {
-            const vErr = gl.getShaderInfoLog(this.#vertex.shader);
-            const fErr = gl.getShaderInfoLog(this.#fragment.shader);
+            const vErr = gl.getShaderInfoLog(this.#shader.vertex);
+            const fErr = gl.getShaderInfoLog(this.#shader.fragment);
             
             console.error(`Shader Errors:\n${(vErr === "" ? "" : `Vertex:\n${vErr}`)}${((vErr === "" || fErr === "") ? "" : "\n\n")}${(fErr === "" ? "" : `Fragment:\n${fErr}`)}`);
         }
@@ -111,8 +104,8 @@ class Material
             ));
         }
         
-        gl.detachShader(program, this.#vertex.shader);
-        gl.detachShader(program, this.#fragment.shader);
+        gl.detachShader(program, this.#shader.vertex);
+        gl.detachShader(program, this.#shader.fragment);
     }
     
     #GetGLType (value)
@@ -133,7 +126,7 @@ class Material
         
         if (typeof prop === "string") prop = this.GetPropertyNameID(prop);
         
-        return this.#props[prop].location;
+        return this.#props[prop]?.location;
     }
     
     #HasPropertyOfType (name, type, array)
@@ -324,7 +317,37 @@ class Material
     
     Duplicate ()
     {
-        return new Material(this.#vertex, this.#fragment);
+        const output = new Material(this.#shader);
+        const types = new Map([
+            ["BOOL", "Boolean"],
+            ["INT", "Int"],
+            ["UNSIGNED_INT", "Uint"],
+            ["FLOAT", "Float"],
+            ["SAMPLER_2D", "Sampler2D"],
+            ["SAMPLER_CUBE", "SamplerCube"]
+        ]);
+
+        this.#props.forEach(item => {
+            const isSampler = (["SAMPLER_2D", "SAMPLER_CUBE"]).includes(item.type);
+            const typeCutIndex = item.type.lastIndexOf("_");
+            const shouldCutType = !isSampler && typeCutIndex >= 0;
+            const typeBase = item.type.slice(0, shouldCutType ? typeCutIndex : item.type.length);
+            let type = item.type.includes("MAT") ? "Matrix" : types.get(typeBase);
+
+            if (item.type.includes("VEC"))
+            {
+                if (type === "Float") type = "";
+                type += "Vector";
+            }
+            if (item.array) type += "Array";
+
+            let value = this.GetProperty(item.name);
+            if (value instanceof Int32Array || value instanceof Uint32Array || value instanceof Float32Array) value = Array.from(value);
+
+            output.SetProperty(item.name, type, value);
+        });
+
+        return output;
     }
     
     GetPropertyNames ()
@@ -711,6 +734,35 @@ class Material
     SetMatrixArray (name, ...values)
     {
         this.#SetMatrixBase(name, true, values.flat(1));
+    }
+
+    SetProperty (name, type, value)
+    {
+        switch (type)
+        {
+            case "Boolean": this.SetBoolean(name, value); return;
+            case "BooleanArray": this.SetBooleanArray(name, value); return;
+            case "Int": this.SetInt(name, value); return;
+            case "IntArray": this.SetIntArray(name, value); return;
+            case "Uint": this.SetUint(name, value); return;
+            case "UintArray": this.SetUintArray(name, value); return;
+            case "Float": this.SetFloat(name, value); return;
+            case "FloatArray": this.SetFloatArray(name, value); return;
+            case "Sampler2D": this.SetSampler2D(name, value); return;
+            case "Sampler2DArray": this.SetSampler2DArray(name, value); return;
+            case "SamplerCube": this.SetSamplerCube(name, value); return;
+            case "SamplerCubeArray": this.SetSamplerCubeArray(name, value); return;
+            case "Vector": this.SetVector(name, ...value); return;
+            case "VectorArray": this.SetVectorArray(name, ...value); return;
+            case "BooleanVector": this.SetBooleanVector(name, ...value); return;
+            case "BooleanVectorArray": this.SetBooleanVectorArray(name, ...value); return;
+            case "IntVector": this.SetIntVector(name, ...value); return;
+            case "IntVectorArray": this.SetIntVectorArray(name, ...value); return;
+            case "UintVector": this.SetUintVector(name, ...value); return;
+            case "UintVectorArray": this.SetUintVectorArray(name, ...value); return;
+            case "Matrix": this.SetMatrix(name, ...value); return;
+            case "MatrixArray": this.SetMatrixArray(name, ...value); return;
+        };
     }
     
     AddBuffer (name, data, stride)

@@ -405,7 +405,6 @@ class Layer
             }
 
             this.Focus();
-            
         });
         this.item.addEventListener("dragstart", event => {
             event.preventDefault();
@@ -426,6 +425,33 @@ class Layer
 
             dragging = this;
         });
+
+        // this.item.addEventListener("touchstart", event => {
+        //     if (cancelSelect)
+        //     {
+        //         cancelSelect = false;
+
+        //         return;
+        //     }
+            
+        //     this.Focus();
+
+        //     if (cancelDrag)
+        //     {
+        //         cancelDrag = false;
+
+        //         return;
+        //     }
+
+        //     ActionManager.StartRecording("Layer.Sort");
+
+        //     mouse = event.changedTouches[0].clientY;
+        //     Input.SetCursor("grabbing");
+
+        //     onDragDrop = () => this.#OnDrop();
+
+        //     dragging = this;
+        // });
 
         const hidden = this.hidden;
 

@@ -28,6 +28,7 @@ let currentAction = null;
 let lastAction = null;
 let paletteList = null;
 let currentPalette = null;
+let activeMap = null;
 
 function PaletteView ()
 {
@@ -306,8 +307,8 @@ function OnClear ()
 
 async function OnRefractorLoad ()
 {
-    paletteView.Refract(`
-        SceneInjector.Grid(${JSON.stringify({
+    paletteView.Refract(`(async () => {
+        await SceneInjector.Grid(${JSON.stringify({
             name: "tilegrid",
             id: 0,
             components: [
@@ -322,11 +323,9 @@ async function OnRefractorLoad ()
                 }
             ]
         })});
-    `);
 
-    await new Promise(resolve => requestAnimationFrame(resolve));
-
-    paletteView.Refract("SceneModifier.FocusGrid(0)");
+        SceneModifier.FocusGrid(0);
+    })()`);
 }
 
 async function LoadMap (name)
@@ -469,14 +468,16 @@ async function LoadMapBase (name)
         
         SceneModifier.FocusTilemap(1);
         
-        requestAnimationFrame(() => {
-            const cam = GameObject.FindComponents("Camera")[0];
-            const bounds = GameObject.FindComponents("Tilemap")[0].bounds;
+        const cam = GameObject.FindComponents("Camera")[0];
+        const bounds = GameObject.FindComponents("Tilemap")[0].bounds;
             
-            cam.transform.position = new Vector2(bounds.center.x, bounds.center.y);
-            cam.orthographicSize = Math.max(bounds.size.x, bounds.size.y) * 1.25;
-        });
+        cam.transform.position = new Vector2(bounds.center.x, bounds.center.y);
+        cam.orthographicSize = Math.max(bounds.size.x, bounds.size.y) * 1.25;
+
+        requestAnimationFrame(() => window.parent.RefractBack("Palette.MarkActiveMap(\\"${name}\\")"));
     })()`);
+
+    await Loop.Wait(() => activeMap === name || currentMap.name !== name);
 }
 
 async function GenerateMap (name)
@@ -821,6 +822,11 @@ async function FromTexture (path, name)
     window.location.reload();
 }
 
+function MarkActiveMap (name)
+{
+    activeMap = name;
+}
+
 
 module.exports = {
     PaletteView,
@@ -833,5 +839,6 @@ module.exports = {
     CacheResources,
     GetResources,
     RecalcMapsByTexture,
-    FromTexture
+    FromTexture,
+    MarkActiveMap
 };

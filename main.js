@@ -105,6 +105,8 @@ async function CreateWindow (data)
 
     if (data.maximized) win.maximize();
 
+    win.webContents.zoomLevel = 0;
+
     return win;
 }
 
@@ -166,7 +168,7 @@ async function SelectFile (path, data)
 
 async function InitWindow ()
 {
-    // OpenProject("C:\\Users\\marcp\\Documents\\GitHub\\Crystal2D\\crystal2d.github.io");
+    // OpenProject("C:\\Users\\CalmBubbles\\Documents\\GitHub\\Crystal2D\\crystal2d.github.io");
 
     // return;
 

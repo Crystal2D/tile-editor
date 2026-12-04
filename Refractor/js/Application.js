@@ -14,12 +14,18 @@ class Application
     static #gl = null;
     static #gl_md = null;
     
+    static preferScheduler = false;
     static targetFrameRate = 0;
     static vSyncCount = 0;
 
     static wantsToQuit = null;
     static unloading = null;
     static quitting = null;
+
+    static get engineVersion ()
+    {
+        return "2026.0.0a";
+    }
     
     static get isLoaded ()
     {
@@ -35,7 +41,7 @@ class Application
     {
         return this.#playing;
     }
-    
+
     static get projectDir ()
     {
         return this.#projDir;
@@ -61,9 +67,19 @@ class Application
         return this.#gl_md;
     }
 
-    static isInElectron ()
+    static get supportsScheduler ()
     {
-        return navigator.userAgent.indexOf("Electron") >= 0;
+        return scheduler != null;
+    }
+
+    static get useScheduler ()
+    {
+        return this.preferScheduler && this.supportsScheduler;
+    }
+
+    static get supportsMultidraw ()
+    {
+        return this.#gl_md != null;
     }
     
     static Init ()
@@ -112,6 +128,22 @@ class Application
     {
         if (!this.#playing) this.#playing = true;
     }
+
+    static CompareVersion (a, b)
+    {
+        const setA = (a ?? "").split(".");
+        const setB = (b ?? "").split(".");
+        const maxParts = Math.max(setA.length, setB.length);
+
+        for (let i = 0; i < maxParts; i++)
+        {
+            const diff = Math.max(Math.min((parseInt(setA[i]) || 0) - (parseInt(setB[i]) || 0), 1), -1);
+
+            if (diff !== 0) return diff;
+        }
+
+        return 0;
+    }
     
     static async Load ()
     {
@@ -137,7 +169,7 @@ class Application
     {
         if (this.#unloaded) return;
 
-        try { this.unloading.Invoke(); }
+        try { await this.unloading.AsyncInvoke(); }
         catch { }
 
         await this.#onUnload();

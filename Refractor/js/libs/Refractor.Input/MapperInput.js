@@ -297,7 +297,7 @@ class MapperInput extends GameBehavior
         }
 
         this.#creationRect.transform.position = rect.center;
-        this.#creationRect.transform.scale = Vector2.Add(rect.size, Vector2.one);
+        this.#creationRect.transform.localScale = Vector2.Add(rect.size, Vector2.one);
 
         if (Input.GetMouseButtonUp(0))
         {
@@ -375,7 +375,7 @@ class MapperInput extends GameBehavior
 
         const ppu = this.#sprRenderer.sprite.pixelPerUnit;
 
-        spriteObj.transform.scale = Vector2.Scale(Vector2.one, ppu);
+        spriteObj.transform.localScale = Vector2.Scale(Vector2.one, ppu);
 
         const bounds = this.#sprRenderer.bounds;
         this.#cam.orthographicSize = Math.max(bounds.size.x, bounds.size.y) * 1.25;
@@ -383,7 +383,7 @@ class MapperInput extends GameBehavior
 
         this.#sprRenderer.color = Color.white;
 
-        this.#background.transform.scale = new Vector2(bounds.size.x, bounds.size.y);
+        this.#background.transform.localScale = new Vector2(bounds.size.x, bounds.size.y);
         this.#background.transform.position = new Vector2(bounds.center.x, bounds.center.y);
         this.#inputHandler.maxZoom = Math.max(bounds.size.x, bounds.size.y) * 2.25;
         this.#inputHandler.bounds = new Bounds(new Vector2(bounds.center.x, bounds.center.y), bounds.size);

@@ -94,6 +94,7 @@
     overflow: clip;
     text-overflow: ellipsis;
     user-select: none;
+    white-space: break-spaces;
 }
 
 .palette-list .item[focused="1"]

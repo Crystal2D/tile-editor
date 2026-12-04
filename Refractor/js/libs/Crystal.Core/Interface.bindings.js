@@ -1,1 +1,0 @@
-Interface.onResize = new DelegateEvent();

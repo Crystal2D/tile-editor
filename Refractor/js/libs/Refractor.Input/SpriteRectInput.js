@@ -53,7 +53,7 @@ class SpriteRectInput extends GameBehavior
     SetBaseRect ()
     {
         this.#rect = new Rect();
-        this.#rect.size = new Vector2(this.transform.scale.x, this.transform.scale.y);
+        this.#rect.size = new Vector2(this.transform.localScale.x, this.transform.localScale.y);
         this.#rect.center = new Vector2(this.transform.position.x, this.transform.position.y);
 
         this.#RecalcDraggables(true);
@@ -136,7 +136,7 @@ class SpriteRectInput extends GameBehavior
                 0
             );
             this.transform.position = this.#rect.center;
-            this.transform.scale = this.#rect.size;
+            this.transform.localScale = this.#rect.size;
 
             this.#RecalcDraggables();
         };
@@ -156,7 +156,7 @@ class SpriteRectInput extends GameBehavior
                 this.#rect.yMax - 1
             );
             this.transform.position = this.#rect.center;
-            this.transform.scale = this.#rect.size;
+            this.transform.localScale = this.#rect.size;
 
             this.#RecalcDraggables();
         };
@@ -176,7 +176,7 @@ class SpriteRectInput extends GameBehavior
                 this.#rect.xMax - 1
             );
             this.transform.position = this.#rect.center;
-            this.transform.scale = this.#rect.size;
+            this.transform.localScale = this.#rect.size;
 
             this.#RecalcDraggables();
         };
@@ -196,7 +196,7 @@ class SpriteRectInput extends GameBehavior
                 this.#mapperInput.baseWidth
             );
             this.transform.position = this.#rect.center;
-            this.transform.scale = this.#rect.size;
+            this.transform.localScale = this.#rect.size;
 
             this.#RecalcDraggables();
         };
@@ -221,7 +221,7 @@ class SpriteRectInput extends GameBehavior
                 0
             );
             this.transform.position = this.#rect.center;
-            this.transform.scale = this.#rect.size;
+            this.transform.localScale = this.#rect.size;
 
             this.#RecalcDraggables();
         };
@@ -241,7 +241,7 @@ class SpriteRectInput extends GameBehavior
                 new Vector2(this.#mapperInput.baseWidth, 0)
             );
             this.transform.position = this.#rect.center;
-            this.transform.scale = this.#rect.size;
+            this.transform.localScale = this.#rect.size;
 
             this.#RecalcDraggables();
         };
@@ -261,7 +261,7 @@ class SpriteRectInput extends GameBehavior
                 Vector2.Add(this.#rect.max, -1)
             );
             this.transform.position = this.#rect.center;
-            this.transform.scale = this.#rect.size;
+            this.transform.localScale = this.#rect.size;
 
             this.#RecalcDraggables();
         };
@@ -286,7 +286,7 @@ class SpriteRectInput extends GameBehavior
                 this.#rect.yMax - 1
             );
             this.transform.position = this.#rect.center;
-            this.transform.scale = this.#rect.size;
+            this.transform.localScale = this.#rect.size;
 
             this.#RecalcDraggables();
         };
@@ -361,7 +361,7 @@ class SpriteRectInput extends GameBehavior
             this.#rect.yMax - 1
         );
         this.transform.position = this.#rect.center;
-        this.transform.scale = this.#rect.size;
+        this.transform.localScale = this.#rect.size;
 
         this.#mapperInput.pivot.transform.position = new Vector2(
             this.#rect.xMin + (this.#rect.xMax - this.#rect.xMin) * this.pivot.x,

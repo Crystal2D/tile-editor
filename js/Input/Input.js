@@ -172,6 +172,14 @@ function Init ()
         if (SceneView?.isLoaded && !LoadingScreen?.IsEnabled()) SceneView.Refract(`Input.KeyUp("${event.key}")`);
     });
 
+    // document.addEventListener("touchstart", event => onMouseDown.Invoke(event.changedTouches[0]), { passive: false });
+    // document.addEventListener("touchmove", event => {
+    //     mouseX = event.changedTouches[0].clientX;
+    //     mouseY = event.changedTouches[0].clientY;
+    // }, { passive: false });
+    // document.addEventListener("touchend", event => onMouseUp.Invoke(event.changedTouches[0]));
+    // document.addEventListener("touchcancel", event => onMouseUp.Invoke(event.changedTouches[0]));
+
     body.setAttribute("cursor-locked", 0);
     
     loaded = true;

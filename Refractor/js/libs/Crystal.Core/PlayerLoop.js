@@ -3,13 +3,25 @@ class PlayerLoop
     static #loaded = false;
     static #callUpdate = false;
     static #crashed = false;
+    static #noRAF = false;
     static #quitState = 0;
-    
+
+    static onBeforeAwake = new DelegateEvent();
+    static onAfterUpdate = new DelegateEvent();
+    static onAfterMeshUpdate = new DelegateEvent();
+    static onFrameEnd = new DelegateEvent();
+
     static #RequestUpdate ()
     {
-        if (Application.targetFrameRate === 0 || Application.vSyncCount === 1) requestAnimationFrame(this.#Update.bind(this));
-        else if (Application.vSyncCount === 2) requestAnimationFrame(() => requestAnimationFrame(this.#Update.bind(this)));
-        else setTimeout(this.#Update.bind(this), 0);
+        const vsyncCall = callback => {
+            if (this.#noRAF) setTimeout(callback, 0);
+            else requestAnimationFrame(callback);
+        };
+
+        if (Application.targetFrameRate === 0 || Application.vSyncCount === 1) vsyncCall(this.#Update.bind(this));
+        else if (Application.vSyncCount === 2) vsyncCall(() => vsyncCall(this.#Update.bind(this)));
+        else if (Application.targetFrameRate === -1 || !Application.useScheduler) setTimeout(this.#Update.bind(this), 0);
+        else scheduler.postTask(this.#Update.bind(this));
     }
 
     static #TimeUpdateBase ()
@@ -29,8 +41,10 @@ class PlayerLoop
         this.#callUpdate = true;
     }
     
-    static async #Update ()
+    static async #Update (vsyncTime)
     {
+        if (vsyncTime > 0 && this.#noRAF) return;
+
         if (!this.#loaded && !Application.isLoaded)
         {
             Application.Load();
@@ -38,7 +52,7 @@ class PlayerLoop
             this.#loaded = true;
         }
         
-        if (!Application.isLoaded && !Application.isUnloaded)
+        if (!Application.isLoaded && (this.#quitState === 2 || !Application.isUnloaded))
         {
             this.#RequestUpdate();
 
@@ -50,15 +64,43 @@ class PlayerLoop
         // SetLoopData
         const activeScene = SceneManager.GetActiveScene();
         const gameObjs = activeScene.gameObjects;
+        let rootGameObjs = gameObjs.filter(item => item.transform?.parent == null);
 
-        const BroadcastMessage = (method, params, data) => {
-            if (this.#crashed) return;
+        const BroadcastMessageSingle = (gameObj, method, params, data) => {
+            if (this.#crashed || !SceneManager.active) return;
 
-            for (let i = 0; i < gameObjs.length; i++) gameObjs[i].BroadcastMessage(method, params, data);
+            gameObj.BroadcastMessage(method, params, data);
         };
+        const BroadcastMessage = (method, params, data) => {
+            if (this.#crashed || !SceneManager.active) return;
+
+            for (let i = 0; i < rootGameObjs.length; i++) rootGameObjs[i].BroadcastMessage(method, params, data);
+        };
+        const SetActiveFamily = (gameObj, state) => {
+            gameObj.SetActive(state);
+            
+            const children = gameObj.transform.GetChildren();
+            for (let i = 0; i < children.length; i++) SetActiveFamily(children[i].gameObject, state);
+        };
+        const DestroyFamily = gameObj => {
+            gameObj.destroying = true;
+            gameObj.SetActive(false);
+
+            const children = gameObj.transform.GetChildren();
+            for (let i = 0; i < children.length; i++) DestroyFamily(children[i].gameObject);
+        };
+
         
-        // PlayerStart
+        // #region PlayerStart
+        Object.InstantiationQueue.Invoke();
+
+        if (Object.InstantiationQueue.count > 0) rootGameObjs = gameObjs.filter(item => item.transform?.parent == null);
+
+        Object.InstantiationQueue.RemoveAll();
+        Object.InstantiationIDs = [];
+
         // ScriptRunBehaviorAwake
+        this.onBeforeAwake.Invoke();
         BroadcastMessage("Awake", null, {
             specialCall : 1,
             passActive : true,
@@ -73,12 +115,13 @@ class PlayerLoop
 
         // ScriptRunBehaviorStart
         BroadcastMessage("Start", null, { clearAfter : true });
+        // #endregion
 
 
         // TimeUpdate
         if (Application.targetFrameRate > 0 && Application.vSyncCount === 0)
         {
-            const slice = (1 / Application.targetFrameRate) - 5e-3;
+            const slice = (1 / (Application.targetFrameRate + 1)) - (+!Application.useScheduler * 5e-3);
                     
             let accumulator = (1e-3 * performance.now()) - Time.unscaledTime;
         
@@ -100,9 +143,9 @@ class PlayerLoop
             {
                 const gl = Application.gl;
 
-                gl.viewport(0, 0, Application.htmlCanvas.width, Application.htmlCanvas.height);
+                gl.viewport(0, 0, Interface.canvasWidth, Interface.canvasHeight);
 
-                const cameras = GameObject.FindComponents("Camera");
+                const cameras = GameObject.FindComponents(Camera);
 
                 if (cameras.length > 0)
                 {
@@ -117,78 +160,102 @@ class PlayerLoop
 
             // UpdateInputManager
             Input.Update();
+
+            // ScriptRunBehaviorEarlyUpdate
+            BroadcastMessage("EarlyUpdate");
         }
 
-        // Update
-        if (this.#callUpdate)
+
+        if (!this.#callUpdate)
         {
+            this.#RequestUpdate();
+
+            return
+        }
+
+
+        // Update
+        (() => {
             // ScriptRunBehaviorUpdate
             BroadcastMessage("Update");
-        }
+            this.onAfterUpdate.Invoke();
+        })();
 
 
         // PreLateUpdate
-        if (this.#callUpdate)
-        {
+        (() => {
             // ScriptRunBehaviorLateUpdate
             BroadcastMessage("LateUpdate");
 
             // UpdateAllRenderers
             if (!this.#crashed)
             {
-                const renderers = GameObject.FindComponents("Renderer");
-                        
+                const renderers = GameObject.FindComponents(RendererBase);
                 for (let i = 0; i < renderers.length; i++) if (renderers[i].meshChanged) renderers[i].ForceMeshUpdate();
+
+                this.onAfterMeshUpdate.Invoke();
+
+                const gl = Application.gl;
                 
-                const cameras = GameObject.FindComponents("Camera");
-                            
+                const cameras = GameObject.FindComponents(Camera);
                 for (let i = 0; i < cameras.length; i++) cameras[i].Render();
                             
-                Application.gl.flush();
+                gl.flush();
             }
-        }
+        })();
 
 
         // PostLateUpdate
-        if (this.#callUpdate)
-        {
+        (async () => {
             // InputEndFrame
             Input.End();
 
-
-            // PlayerEnd
+            
             // ScriptRunBehaviorOnApplicationQuit
-            if (this.#quitState === 2)
+            if (!Application.isPlaying && this.#quitState === 0)
             {
-                for (let i = 0; i < gameObjs.length; i++)
-                {
-                    gameObjs[i].BroadcastMessage("OnApplicationQuit");
+                for (let i = 0; i < rootGameObjs.length; i++) BroadcastMessageSingle(rootGameObjs[i], "OnApplicationQuit");
 
-                    GameObject.Destroy(gameObjs[i]);
+                try {
+                    if (Application.wantsToQuit.Invoke().includes(false)) Application.CancelQuit();
                 }
+                catch { }
+            }
+
+            // ApplicationVerifyQuit
+            if (!Application.isPlaying && this.#quitState === 0) this.#quitState = 1;
+
+            // DecommissionStart
+            if (this.#quitState === 1)
+            {
+                for (let i = 0; i < rootGameObjs.length; i++) GameObject.Destroy(rootGameObjs[i]);
 
                 Application.quitting.Invoke();
             }
 
-            // ScriptRunBehaviorOnDisable
-            for (let i = 0; i < gameObjs.length; i++)
+            // ScriptRunBehaviorReadyDestroy
+            const primaryDeadGameObjs = gameObjs.filter(item => item.destroying);
+
+            for (let i = 0; i < primaryDeadGameObjs.length; i++)
             {
-                if (gameObjs[i].destroying) gameObjs[i].SetActive(false);
-                
-                gameObjs[i].BroadcastMessage("OnDisable", null, {
-                    specialCall : 3,
-                    passActive : true
-                });
+                if (primaryDeadGameObjs[i].destroying) DestroyFamily(primaryDeadGameObjs[i]);
             }
+
+            // ScriptRunBehaviorOnDisable
+            BroadcastMessage("OnDisable", null, {
+                specialCall : 3,
+                passActive : true
+            });
     
             // ScriptRunBehaviorOnDestroy
             const tree = activeScene.tree;
             const deadGameObjs = gameObjs.filter(item => item.destroying);
-    
+
             for (let i = 0; i < deadGameObjs.length; i++)
             {
-                deadGameObjs[i].BroadcastMessage("OnDestroy", { passActive : true });
-    
+                if (deadGameObjs[i].transform?.parent == null) BroadcastMessageSingle(deadGameObjs[i], "OnDestroy", null, { passActive : true });
+
+                deadGameObjs[i].transform.parent = null;
                 tree.Remove(deadGameObjs[i]);
     
                 const index = activeScene.gameObjects.indexOf(deadGameObjs[i]);
@@ -197,33 +264,22 @@ class PlayerLoop
             }
     
             // ApplicationQuit
-            if (this.#quitState === 2)
+            if (this.#quitState === 1)
             {
-                Application.Unload();
-            
-                window.close();
+                this.#quitState = 2;
+                await Application.Unload();
             
                 return;
             }
-        
-            if (!Application.isPlaying)
-            {
-                try { Application.wantsToQuit.Invoke(); }
-                catch { }
-                
-                this.#quitState = 1;
-            }
-        
-            if (this.#quitState === 1)
-            {
-                if (Application.isPlaying) this.#quitState = 0;
-                else this.#quitState++;
-            }
-            
-            this.#callUpdate = false;
-        }
 
-        
+
+            this.onFrameEnd.Invoke();
+
+
+            this.#callUpdate = false;
+        })();
+
+
         this.#RequestUpdate();
     }
 
@@ -241,6 +297,21 @@ class PlayerLoop
     static Init ()
     {
         if (this.#loaded) return;
+
+        setInterval(() => {
+            if (this.#noRAF === !Application.isFocused) return;
+
+            this.#noRAF = !Application.isFocused;
+
+            if (Application.vSyncCount > 0 && this.#noRAF) this.#RequestUpdate();
+        }, 0);
+
+        if (Application.isInElectron) window.addEventListener("beforeunload", event => {
+            if (this.#quitState === 2) return;
+            
+            event.preventDefault();
+            Application.Quit();
+        });
         
         this.#RequestUpdate();
     }

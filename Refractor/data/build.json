@@ -15,12 +15,9 @@
         "mapper"
     ],
     "shaders" : [
-        "grid/vertex",
-        "grid/fragment",
-        "rect/vertex",
-        "rect/fragment",
-        "circle/vertex",
-        "circle/fragment"
+        "grid",
+        "rect",
+        "circle"
     ],
     "targetFrameRate" : -1,
     "vSyncCount" : 1,

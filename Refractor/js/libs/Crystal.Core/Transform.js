@@ -4,7 +4,9 @@ class Transform extends Component
     #child = [];
     
     #position = Vector2.zero;
+    #globalPosition = Vector2.zero;
     #scale = Vector2.one;
+    #globalScale = Vector2.zero;
     #lWMat = new Matrix3x3();
     #lWMatInv = new Matrix3x3();
     
@@ -33,7 +35,7 @@ class Transform extends Component
     {
         if (this.#position.Equals(value)) return;
 
-        this.#position = value;
+        this.#position = value.Duplicate();
         
         this.Recalc();
     }
@@ -47,7 +49,7 @@ class Transform extends Component
     {
         if (this.#scale.Equals(value)) return;
 
-        this.#scale = value;
+        this.#scale = value.Duplicate();
         
         this.Recalc();
     }
@@ -64,22 +66,33 @@ class Transform extends Component
     
     get position ()
     {
-        return Vector2.Add(this.localPosition, this.parent?.position ?? Vector2.zero);
+        return this.#globalPosition.Duplicate();
     }
     
     set position (value)
     {
-        this.localPosition = Vector2.Subtract(value, this.parent?.position ?? Vector2.zero);
+        if (this.#globalPosition.Equals(value)) return;
+
+        if (this.#parent == null)
+        {
+            this.localPosition = value;
+            return;
+        }
+
+        const rotatedPos = Vector2.Divide(
+            Vector2.Subtract(value, this.#parent.position),
+            this.#parent.lossyScale
+        );
+        const rotation = -this.#parent.rotation / (180 / Math.PI);
+        this.localPosition = new Vector2(
+            rotatedPos.x * Math.cos(rotation) - rotatedPos.y * Math.sin(rotation),
+            rotatedPos.x * Math.sin(rotation) + rotatedPos.y * Math.cos(rotation)
+        );
     }
     
-    get scale ()
+    get lossyScale ()
     {
-        return Vector2.Scale(this.localScale, this.parent?.scale ?? Vector2.one);
-    }
-    
-    set scale (value)
-    {
-        this.localScale = Vector2.Divide(value, this.parent?.scale ?? Vector2.one);
+        return this.#globalScale.Duplicate();
     }
     
     get childCount ()
@@ -118,46 +131,75 @@ class Transform extends Component
         
         this.#BindData();
     }
-    
-    #BindData ()
+
+    #Calc ()
     {
-        if (this.#parent == null || this.gameObject == null) return;
-        
-        this.#parent.AttachChild(this);
+        if (this.#parent == null)
+        {
+            this.#globalPosition = this.#position;
+            this.#globalScale = this.#scale;
+        }
+        else
+        {
+            const rotation = this.#parent.rotation / (180 / Math.PI);
+            this.#globalPosition = Vector2.Add(
+                this.#parent.position,
+                Vector2.Scale(
+                    new Vector2(
+                        this.#position.x * Math.cos(rotation) - this.#position.y * Math.sin(rotation),
+                        this.#position.x * Math.sin(rotation) + this.#position.y * Math.cos(rotation)
+                    ),
+                    this.#parent.lossyScale
+                )
+            );
+            this.#globalScale = Vector2.Scale(this.#scale, this.#parent.lossyScale);
+        }
 
         this.#lWMat = Matrix3x3.TRS(
-            Vector2.Scale(this.position, new Vector2(1, -1)),
+            Vector2.Scale(this.#globalPosition, new Vector2(1, -1)),
             5.555555555555556e-3 * -this.rotation * Math.PI,
-            this.scale
+            this.#globalScale
         );
         this.#lWMatInv = this.#lWMat.inverse;
     }
     
+    #BindData ()
+    {
+        if (this.gameObject == null) return;
+        if (this.#parent == null)
+        {
+            this.#Calc();
+            return;
+        }
+        
+        this.#parent.AttachChild(this, true);
+
+        this.#Calc();
+
+        for (let i = 0; i < this.childCount; i++) this.GetChild(i).Recalc();
+    }
+    
     Recalc ()
     {
-        this.#lWMat = Matrix3x3.TRS(
-            Vector2.Scale(this.position, new Vector2(1, -1)),
-            5.555555555555556e-3 * -this.rotation * Math.PI,
-            this.scale
-        );
-        this.#lWMatInv = this.#lWMat.inverse;
+        this.#Calc();
 
-        if (this.gameObject != null) this.GetComponent("Renderer")?.RecalcBounds();
+        if (this.gameObject != null)
+        {
+            this.GetComponent(RendererBase)?.RecalcBounds();
+            this.GetComponent(Camera)?.RecalcBounds();
+        }
         
         for (let i = 0; i < this.childCount; i++) this.GetChild(i).Recalc();
     }
     
     SetParent (parent)
-    {
+    {   
         if (this.#parent === parent) return;
         
         const parentOld = this.#parent;
-        
         this.#parent = parent;
         
         if (this.gameObject != null) parentOld?.DetachChildByID(this.gameObject.GetSceneID());
-        
-        this.#parent = parent;
         
         this.#BindData();
     }
@@ -167,46 +209,53 @@ class Transform extends Component
         return this.#parent === parent;
     }
     
-    Find (name)
+    Find (path)
     {
-        let output = null;
+        const pathArray = path.split("/");
+
+        if (pathArray.length === 0) return;
+
+        if (pathArray[0] === "") return GameObject.Find(path);
+
+        const list = [];
+
+        for (let i = 0; i < this.childCount; i++)
+        {
+            const gameObj = GameObject.FindByID(this.#child[i]);
+
+            if (gameObj.name === pathArray[0]) list.push(gameObj.transform);
+        }
+
+        if (pathArray.length > 1 && list.length > 0)
+        {
+            for (let i = 0; i < list.length; i++)
+            {
+                const item = list[i].Find(pathArray.slice(1).join("/"));
+
+                if (item == null) continue;
+
+                return item;
+            }
+
+            return;
+        }
         
-        this.#child.find(element => {
-            const gameObj = GameObject.FindByID(element);
-            
-            if (gameObj.name !== name) return false;
-            
-            output = gameObj.transform;
-            
-            return true;
-        });
-        
-        return output;
+        return list[0];
     }
     
     DetachChildByID (id)
     {
-        let newChild = [];
-        
-        for (let i = 0; i < this.childCount; i++)
-        {
-            const child = this.#child[i];
+        const index = this.#child.indexOf(id);
+
+        if (index < 0) return;
+
+        this.#child.splice(index, 1);
+
+        const child = GameObject.FindByID(id);
+
+        if (child.parent !== this) return;
             
-            if (child === id)
-            {
-                const target = this.GetChild(i);
-                
-                target.parent = null;
-                
-                target.Recalc();
-                
-                continue;
-            }
-            
-            newChild.push(child);
-        }
-        
-        this.#child = newChild;
+        child.parent = null;
     }
     
     DetachChild (index)
@@ -221,27 +270,19 @@ class Transform extends Component
         for (let i = 0; i < this.childCount; i++)
         {
             const child = this.GetChild(i);
-            
             child.parent = null;
-            
-            child.Recalc();
         }
         
         this.#child = [];
     }
     
-    AttachChild (child)
+    AttachChild (child, bind)
     {
-        if (child.parent !== this)
-        {
-            child.parent = this;
-            
-            child.Recalc();
-        }
-        
         const id = child.gameObject.GetSceneID();
+
+        if (child.parent !== this) child.parent = this;
         
-        this.#child.push(id);
+        if (bind && !this.HasChild(id)) this.#child.push(id);
     }
     
     AttachChildByID (id)
@@ -256,5 +297,28 @@ class Transform extends Component
         const id = this.#child[index];
         
         return GameObject.FindByID(id).transform;
+    }
+
+    HasChild (id)
+    {
+        return this.#child.includes(id);
+    }
+
+    GetChildren ()
+    {
+        return this.#child.map(item => GameObject.FindByID(item).transform);
+    }
+
+    Duplicate ()
+    {
+        const output = new Transform();
+
+        output.localPosition = this.#position.Duplicate();
+        output.localRotation = this.#rotation;
+        output.localScale = this.#scale.Duplicate();
+
+        for (let i = 0; i < this.childCount; i++) this.Instantiate(GameObject.FindByID(this.#child[i]), output, null, null, true);
+
+        return output;
     }
 }
