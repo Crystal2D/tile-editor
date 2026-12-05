@@ -337,8 +337,8 @@ function CompareVersion (a, b)
 
 
 module.exports = {
-    editiorVersion: "2025.3.2f",
-    editorDisplayVersion: "2025.3.2f (The Bare Minimum Edition)",
+    editiorVersion: "2025.3.3f",
+    editorDisplayVersion: "2025.3.3f (The Bare Minimum Edition)",
     ProjectDir,
     ProjectName,
     GetEditorData,

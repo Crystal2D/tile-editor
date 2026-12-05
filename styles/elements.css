@@ -4,7 +4,7 @@
     height: 12px;
 }
 
-:hover::-webkit-scrollbar-thumb,
+:hover > ::-webkit-scrollbar-thumb,
 [show-scrollbars="1"]::-webkit-scrollbar-thumb
 {
     background: #ffffff33;
@@ -68,8 +68,8 @@ body > main
 
     flex: 1;
     overflow: clip;
-    position: relative;
     display: flex;
+    height: calc(100% - 50px);
 }
 
 iframe

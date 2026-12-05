@@ -8,7 +8,7 @@
     overflow: clip;
     text-overflow: ellipsis;
     margin-top: 2px;
-    margin-bottom: 4px;
+    margin-bottom: 0;
     user-select: none;
 }
 
@@ -20,7 +20,7 @@
 .layers-scene[contenteditable="plaintext-only"]
 {
     outline: none;
-    margin: 4px;
+    margin: 0 4px;
     margin-top: 2px;
     padding: 6px 10px;
     border: 2px solid white;
