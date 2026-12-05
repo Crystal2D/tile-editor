@@ -104,6 +104,8 @@ async function NewLayerBase ()
     let gridData = SceneManager.FindGrid(grid) ?? SceneManager.NewGrid(grid);
 
     await new Promise(resolve => requestAnimationFrame(resolve));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    await new Promise(resolve => requestAnimationFrame(resolve));
 
     let objID = 0;
     

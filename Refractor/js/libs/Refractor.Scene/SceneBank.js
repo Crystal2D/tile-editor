@@ -1,33 +1,34 @@
 class SceneBank
 {
-    static #objs = [];
+    static #objs = new Map();
     static #ordered = [];
+
+    static get a ()
+    {
+        return this.#objs;
+    }
 
     static Add (id, obj)
     {
-        this.#objs.push({
-            id: id,
-            gameObject: obj
-        });
+        this.#objs.set(id, obj);
     }
 
     static FindByID (id)
     {
-        return this.#objs.find(item => item.id === id)?.gameObject;
+        return this.#objs.get(id);
     }
 
     static Remove (id)
     {
-        const obj = this.#objs.find(item => item.id === id);
+        if (!this.#objs.has(id)) return null;
 
-        if (obj == null) return null;
+        const obj = this.FindByID(id);
+        this.#objs.delete(id);
 
-        const index = this.#objs.indexOf(obj);
         const ordered = this.#ordered.find(item => item.id === id);
-
         if (ordered != null) this.#ordered.splice(this.#ordered.indexOf(ordered), 1);
 
-        return this.#objs.splice(index, 1)[0].gameObject;
+        return obj;
     }
 
     static RemoveAll ()
@@ -39,7 +40,7 @@ class SceneBank
 
         const objs = this.#objs.map(item => item.gameObject);
 
-        this.#objs = [];
+        this.#objs = new Map();
         this.#ordered = [];
 
         return objs;
@@ -63,7 +64,7 @@ class SceneBank
     {
         for (let i = 0; i < this.#ordered.length; i++)
         {
-            const renderer = this.#ordered[i].gameObject.GetComponent("Renderer");
+            const renderer = this.#ordered[i].gameObject.GetComponent(RendererBase);
 
             if (renderer != null) renderer.RecalcBounds();
         }
