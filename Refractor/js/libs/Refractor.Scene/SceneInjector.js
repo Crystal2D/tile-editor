@@ -6,8 +6,6 @@ class SceneInjector
         {
             data[i].__isPrefab = true;
 
-            console.log(data[i].parent, SceneBank.a);
-
             let objParent = null;
             if (data[i].parent != null) objParent = SceneBank.FindByID(data[i].parent).transform;
             data[i].parent = undefined;
