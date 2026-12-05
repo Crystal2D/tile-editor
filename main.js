@@ -81,7 +81,7 @@ async function CreateWindow (data)
     
     while (windowList.find(item => item.id === winID) != null) winID++;
 
-    if (data.name.includes("Dweller's Empty Path")) depWin = winID;
+    if (data.name.toLowerCase().includes("escaped chasm") || data.name.toLowerCase().includes("dweller's empty path") || data.name.toLowerCase().includes("of the world")) depWin = winID;
 
     let search = `window-id=${winID}`;
     if (data.search != null) search += `&${data.search}`;

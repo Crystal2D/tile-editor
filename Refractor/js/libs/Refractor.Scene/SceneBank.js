@@ -38,7 +38,7 @@ class SceneBank
         SceneModifier.UnfocusTilemap();
         SceneModifier.UnfocusGrid();
 
-        const objs = this.#objs.map(item => item.gameObject);
+        const objs = this.#objs.values();
 
         this.#objs = new Map();
         this.#ordered = [];
